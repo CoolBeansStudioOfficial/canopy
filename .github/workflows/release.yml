@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -14,16 +15,14 @@ env:
   DOTNET_gcServer: 0
   DOTNET_GCConserveMemory: 9
 
-# Builds the NuGet package and precompiled ReadyToRun bundles for Windows, Linux, and macOS, and attaches all of them to a draft release.
+# Builds the NuGet package and precompiled ReadyToRun bundles for Windows, Linux, and macOS, publishes the package to
+# GitHub Packages (and NuGet.org when NUGET_API_KEY is configured), and creates a draft GitHub Release with all assets.
 jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
-          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -52,10 +51,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - if: runner.os == 'Linux'
-        run: |
-          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
-          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -82,12 +77,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
       - uses: actions/download-artifact@v5
         with:
           path: release-assets
           merge-multiple: true
-      - run: |
+      - name: Verify package version matches tag
+        run: |
           test -f "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" || { echo 'The tag is not the version in Directory.Build.props.'; exit 1; }
+      - name: Publish package to GitHub Packages
+        run: |
+          dotnet nuget push "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --api-key "${{ github.token }}" \
+            --skip-duplicate
+      - name: Publish package to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -n "$NUGET_API_KEY" ]; then
+            dotnet nuget push "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" \
+              --source "https://api.nuget.org/v3/index.json" \
+              --api-key "$NUGET_API_KEY" \
+              --skip-duplicate
+          else
+            echo "::notice::NUGET_API_KEY secret is not set; skipped NuGet.org push (published to GitHub Packages)."
+          fi
+      - name: Create draft GitHub Release
+        run: |
           gh release create "$GITHUB_REF_NAME" release-assets/* --draft --title "Canopy ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}

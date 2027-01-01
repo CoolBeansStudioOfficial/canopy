@@ -11,6 +11,7 @@
     <PackageTags>rules;datalog;solver;gpu;webgpu;cuda;simd;source-generator</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PackageReleaseNotes>$(RepositoryUrl)/releases/tag/v$(Version)</PackageReleaseNotes>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
@@ -24,6 +25,7 @@
   <ItemGroup>
     <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
     <None Include="build/Canopy.Rules.props" Pack="true" PackagePath="build/" />
+    <None Include="build/Canopy.Rules.props" Pack="true" PackagePath="buildTransitive/" />
     <None Include="../Canopy/bin/$(Configuration)/net10.0/Canopy.dll;../Canopy/bin/$(Configuration)/net10.0/Canopy.xml;../Canopy/bin/$(Configuration)/net10.0/Canopy.pdb"
           Pack="true" PackagePath="lib/net10.0/" Visible="false" />
     <None Include="../Canopy.Compiler/bin/$(Configuration)/net10.0/Canopy.Compiler.dll;../Canopy.Compiler/bin/$(Configuration)/net10.0/Canopy.dll"

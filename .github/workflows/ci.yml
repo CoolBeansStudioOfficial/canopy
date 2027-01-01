@@ -28,11 +28,6 @@ jobs:
       CANOPY_CARDS: 'no'
     steps:
       - uses: actions/checkout@v5
-      # Building Canopy's own rules takes about 7 GB, so add swap on small CI runners.
-      - run: |
-          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
-          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
-          free -g
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -44,11 +39,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # Building Canopy's own rules takes about 7 GB, so add swap on small CI runners.
-      - run: |
-          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
-          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
-          free -g
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
@@ -60,11 +50,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # Building Canopy's own rules takes about 7 GB, so add swap on small CI runners.
-      - run: |
-          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
-          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
-          free -g
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x

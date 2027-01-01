@@ -10,6 +10,8 @@
     <Authors>BAZOODLE LLC</Authors>
     <Copyright>Copyright (c) 2026 BAZOODLE LLC</Copyright>
     <RepositoryUrl>https://github.com/CoolBeansStudioOfficial/canopy</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- Only src/Canopy.Package is a package. -->
     <IsPackable>false</IsPackable>
     <!-- Translated before (tools/give-out.ps1), the compiler is only complete with AVX2: without it the translator leaves every

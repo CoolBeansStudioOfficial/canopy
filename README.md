@@ -43,8 +43,14 @@ Canopy is tested on Windows with cards from NVIDIA, AMD and Intel.
 
 ## Using it
 
-The package is `Canopy.Rules`. (`Canopy` on NuGet is another project.) Until it is on NuGet, `tools/check-package.ps1` makes it in `artifacts`,
-and a folder is a package source like any other:
+The package is `Canopy.Rules`. (`Canopy` on NuGet is another project.) Install it from NuGet.org or GitHub Packages:
+
+```
+dotnet add package Canopy.Rules
+```
+
+To install from GitHub Packages, add `https://nuget.pkg.github.com/CoolBeansStudioOfficial/index.json` as a NuGet source, or pack locally
+with `tools/check-package.ps1` into `artifacts`:
 
 ```
 dotnet add package Canopy.Rules --source path/to/canopy/artifacts
