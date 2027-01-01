@@ -21,70 +21,82 @@ static class PipelineWriter
     /// <param name="report">Is told what each pipeline's kernels and solution came to, by its place among the pipelines.</param>
     public static IReadOnlyList<(string Name, byte[] Code)> Write(Declared program, IReadOnlyList<Rules.Chosen> measured, Action<int, DiagnosticDescriptor, object[]> report)
     {
-        var (isMerged, hasCards, budget, classes) = (program.IsMerged, program.HasCards, program.Budget, program.Classes);
+        var (isMerged, hasCards, isUnsolved, budget, classes) = (program.IsMerged, program.HasCards, program.IsUnsolved, program.Budget, program.Classes);
         if (classes.Count == 0 && program.Pipelines.Count == 0) return [];
-        var input = new ProgramWriting.Input();
-        var tables = new FlatTables(input.Bytes, input.Name, input.Typed, input.Field, input.Declared, program.Table, name => program.Declaration(new(name)));
-        foreach (var type in classes) tables.Learn(type.Name);
-        foreach (var pipeline in program.Pipelines)
+        List<(string Name, byte[] Code)> written = [];
+
+        if (classes.Count > 0)
         {
+            var input = new ProgramWriting.Input();
+            var tables = new FlatTables(input.Bytes, input.Name, input.Typed, input.Field, input.Declared, program.Table, name => program.Declaration(new(name)));
+            foreach (var type in classes) tables.Learn(type.Name);
+
+            // The rules come first among all owners, in the order given.
+            List<Plan.Rule> own = [.. classes.SelectMany(c => c.Rules).Select(r => r.Plan)];
+            _ = new Flat(tables, (input.Node, input.Inside, input.Together, input.Owner), [(own, false)], [], program.RowFunction, out var owners);
+
+            var lines = input.ClassLine.AddRange([.. Enum.GetValues<RuleLine>().Select(l => new ClassLine(l))]);
+            var number = 0;
+            foreach (var type in classes)
+            {
+                var all = type.Rules.Select(r => new ClassRule(
+                    tables.Bytes(r.Name), tables.Bytes(r.Returns), owners[number++], input.RowType.AddRange([.. r.Rows.Select(row => new RowType(tables.Bytes(row)))]))).ToArray();
+                input.RuleClass.Add(new(tables.NameOf(type.Name), tables.Bytes(type.Metadata), input.ClassRule.AddRange(all), lines));
+            }
+
+            var result = OwnRules.Finish(options => ProgramWriting.Run(input, Device.SingleCore, options));
+            var output = result.Output ?? throw new InvalidOperationException($"Canopy's own rules did not finish: {result.Status} {result.Problem}");
+            written.AddRange(Files(classes.Select(c => $"{c.Name}.Rules.g.cs"), output.Rules, output.RuleCodeSize.Select(s => s.Bytes)).Zip(classes, Exactly));
+        }
+
+        // One pipeline at a time, so that all its kernels and tables are gone before the next one begins.
+        foreach (var (at, pipeline) in program.Pipelines.Index()) written.Add(WritePipeline(at, pipeline));
+        return written;
+
+        (string Name, byte[] Code) WritePipeline(int at, DeclaredPipeline pipeline)
+        {
+            var input = new ProgramWriting.Input();
+            var tables = new FlatTables(input.Bytes, input.Name, input.Typed, input.Field, input.Declared, program.Table, name => program.Declaration(new(name)));
             foreach (var table in pipeline.Plan.Contents.Tables.Select(t => t.Name).Append(Model.Bytes.Name)) tables.LearnTable(table);
             foreach (var rule in pipeline.Plan.Contents.Stages.SelectMany(Model.RulesOf))
             {
                 tables.Learn(rule.Name);
                 if (rule.Output is Emit emit) tables.LearnTable(emit.Fact);
             }
-        }
 
-        // The rules come first among all owners, in the order given.
-        List<Plan.Rule> own = [.. classes.SelectMany(c => c.Rules).Select(r => r.Plan)];
-        _ = new Flat(tables, (input.Node, input.Inside, input.Together, input.Owner), [(own, false)], [], program.RowFunction, out var owners);
+            tables.Fill();
+            var parts = input.PipeLine.AddRange(
+                [.. Enum.GetValues<PipeLineKind>().SelectMany(line => Enum.GetValues<StepPart>().Where(p => p == StepPart.Begin || line == PipeLineKind.Step).Select(part => new PipeLine(line, part)))]);
+            var schedules = new ScheduleWriter(input, tables);
 
-        var lines = input.ClassLine.AddRange([.. Enum.GetValues<RuleLine>().Select(l => new ClassLine(l))]);
-        var number = 0;
-        foreach (var type in classes)
-        {
-            var all = type.Rules.Select(r => new ClassRule(
-                tables.Bytes(r.Name), tables.Bytes(r.Returns), owners[number++], input.RowType.AddRange([.. r.Rows.Select(row => new RowType(tables.Bytes(row)))]))).ToArray();
-            input.RuleClass.Add(new(tables.NameOf(type.Name), tables.Bytes(type.Metadata), input.ClassRule.AddRange(all), lines));
-        }
-
-        var parts = input.PipeLine.AddRange(
-            [.. Enum.GetValues<PipeLineKind>().SelectMany(line => Enum.GetValues<StepPart>().Where(p => p == StepPart.Begin || line == PipeLineKind.Step).Select(part => new PipeLine(line, part)))]);
-        var schedules = new ScheduleWriter(input, tables);
-        foreach (var (at, pipeline) in program.Pipelines.Index()) Add(at, pipeline);
-
-        var result = OwnRules.Finish(options => ProgramWriting.Run(input, Device.SingleCore, options));
-        var output = result.Output ?? throw new InvalidOperationException($"Canopy's own rules did not finish: {result.Status} {result.Problem}");
-        return
-        [
-            .. Files(classes.Select(c => $"{c.Name}.Rules.g.cs"), output.Rules, output.RuleCodeSize.Select(s => s.Bytes)).Zip(classes, Exactly),
-            .. Files(program.Pipelines.Select(p => $"{p.Plan.Name}.Pipeline.g.cs"), output.Pipelines, output.PipeCodeSize.Select(s => s.Bytes)),
-        ];
-
-        void Add(int at, DeclaredPipeline pipeline)
-        {
             var plan = Solving.Chains.Apply(pipeline.Plan);
             var depth = DepthOf(pipeline);
             Pipeline? forCards = null;
             var solved = isMerged ? Solving.Solver.Solve(plan, out forCards) : null;
-            var unsolved = Divided(plan, null, false, isMerged, hasCards, depth, measured);
+            var onlySolved = !isUnsolved && solved is not null;
+            var unsolved = onlySolved ? null : Divided(plan, null, false, isMerged, hasCards, depth, measured);
             var solution = solved is null ? null : Divided(solved, hasCards ? forCards : null, true, isMerged, hasCards, depth, measured) with { Unsolved = plan };
             var steps = plan.Contents.Stages.SelectMany(s => s.Steps).Select(step => new StepOf(
                 step is Repeat,
                 input.RuleOf.AddRange([.. Model.RulesOf(step).Select(r => new RuleOf(tables.NameOf(r.Name), r.Output is Emit emit ? tables.TableOf(emit.Fact) : null))]),
                 Uses(step is Repeat repeat ? repeat.Grows : []))).ToArray();
+            var primary = onlySolved ? schedules.Add(solution!, "ParallelParts", depth) : schedules.Add(unsolved!, "ParallelParts", depth);
+            var secondary = onlySolved || solution is null ? null : schedules.Add(solution, "SolvedParts", depth, beside: unsolved);
             input.Pipe.Add(new(
                 tables.Bytes(pipeline.Namespace), tables.Bytes(pipeline.Name),
                 Uses(plan.Inputs), Uses(plan.Outputs), input.StepOf.AddRange(steps), tables.Bytes(PackedText.Pack(PlanText.Write(NumberedAlone(pipeline.Plan)))),
-                schedules.Add(unsolved, "ParallelParts", depth), solution is null ? null : schedules.Add(solution, "SolvedParts", depth, beside: unsolved), parts));
-            Report(at, (solution ?? unsolved).Plan);
+                primary, secondary, parts));
+            Report(at, (solution ?? unsolved!).Plan, schedules);
+
+            var result = OwnRules.Finish(options => ProgramWriting.Run(input, Device.SingleCore, options));
+            var output = result.Output ?? throw new InvalidOperationException($"Canopy's own rules did not finish: {result.Status} {result.Problem}");
+            return ($"{pipeline.Plan.Name}.Pipeline.g.cs", output.Pipelines.Slice(0, (int)output.PipeCodeSize[0].Bytes).ToArray());
+
+            Range<TableUse> Uses(IEnumerable<string> names) => input.TableUse.AddRange([.. names.Select(n => new TableUse(tables.TableOf(n)))]);
         }
 
-        Range<TableUse> Uses(IEnumerable<string> names) => input.TableUse.AddRange([.. names.Select(n => new TableUse(tables.TableOf(n)))]);
-
         // Sections 3.5 and 10 of CANOPY.md: the build says what kernels a pipeline has, and what of it could not be solved in advance.
-        void Report(int at, Pipeline solved)
+        void Report(int at, Pipeline solved, ScheduleWriter schedules)
         {
             var name = program.Pipelines[at].Name;
             var steps = solved.Contents.Stages.SelectMany(s => s.Steps).ToList();

@@ -1,6 +1,6 @@
 <Project>
   <!-- What a project may set, see src/Canopy.Compiler/Use.props. -->
   <ItemGroup>
-    <CompilerVisibleProperty Include="CanopyMerging;CanopyCards;CanopyMostKernels;CanopyMostKernelSize;CanopyReport" />
+    <CompilerVisibleProperty Include="CanopyMerging;CanopyCards;CanopyUnsolved;CanopyMostKernels;CanopyMostKernelSize;CanopyReport" />
   </ItemGroup>
 </Project>

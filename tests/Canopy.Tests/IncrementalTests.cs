@@ -117,6 +117,7 @@ public class IncrementalTests
     [Theory]
     [InlineData("CanopyMerging", "false")]
     [InlineData("CanopyCards", "false")]
+    [InlineData("CanopyUnsolved", "false")]
     [InlineData("CanopyReport", "true")]
     [InlineData("CanopyMostKernels", "1")]
     [InlineData("CanopyMostKernelSize", "100")]

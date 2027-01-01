@@ -127,6 +127,7 @@ public static class PipelineRun
         if (started is not null) return started;
         // Looking at every table needs the form that has all of them.
         var chosen = Chosen(device, options!, program, solution, columns!);
+        if (!chosen.Assumes.All(a => a.Holds(columns!))) return AsScalar(input, device, options!, scalar, program, output, start);
         return Finish(input, device, options!, scalar, program, output, columns!, chosen, device.Run(chosen, columns!, options!), start);
     }
 
@@ -138,6 +139,7 @@ public static class PipelineRun
         var started = Start(input, device, ref options, scalar, program, output, out var columns, out var start);
         if (started is not null) return started;
         var chosen = Chosen(device, options!, program, solution, columns!);
+        if (!chosen.Assumes.All(a => a.Holds(columns!))) return AsScalar(input, device, options!, scalar, program, output, start);
         return Finish(input, device, options!, scalar, program, output, columns!, chosen, await device.RunAsync(chosen, columns!, options!), start);
     }
 
@@ -150,18 +152,21 @@ public static class PipelineRun
         options ??= new();
         start = Stopwatch.GetTimestamp();
         columns = null;
-        if (device.IsScalar)
-        {
-            var plain = ScalarRun.Execute(input, options, scalar, output);
-            plain.Measurement = Measured(plain.Status, device, input.ToColumns(1), Stopwatch.GetElapsedTime(start), plain.MemoryNeeded);
-            plain.FindCosts = costs => Completed(costs, program().CpuSchedule);
-            return plain;
-        }
+        if (device.IsScalar) return AsScalar(input, device, options, scalar, program, output, start);
 
         columns = input.ToColumns(device == Device.SingleCore ? 1 : Environment.ProcessorCount);
         if (options.InputSize is { } size && columns.Tables.Select(t => t.Rows).Append(columns.Bytes?.Length ?? 0).Max() is var longest && longest > size)
             throw new ArgumentException($"A table of the input has {longest} rows, and the options say that none has more than {size}.", nameof(options));
         return null;
+    }
+
+    static RunResult<O> AsScalar<O>(
+        Input input, Device device, RunOptions options, Action<ScalarRun> scalar, Func<ParallelProgram> program, Func<Results, O> output, long start) where O : class
+    {
+        var plain = ScalarRun.Execute(input, options, scalar, output);
+        plain.Measurement = Measured(plain.Status, device, input.ToColumns(1), Stopwatch.GetElapsedTime(start), plain.MemoryNeeded);
+        plain.FindCosts = costs => Completed(costs, program().CpuSchedule);
+        return plain;
     }
 
     static RunResult<O> Finish<O>(

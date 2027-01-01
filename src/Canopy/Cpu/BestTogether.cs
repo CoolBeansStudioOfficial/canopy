@@ -15,7 +15,7 @@ namespace Canopy.Cpu;
 /// An entry has the rank of a value in its high half, and in its low one the number of a place among those of all facts. What one core hands to another, and why the other one
 /// sees it: the entries of a chunk are written before the chunk is put among the shared ones, which is done while a lock is held, and whoever takes it holds the same lock. A value
 /// is written by a compare-and-swap before the entry for it is put into a chunk, so whoever takes the entry reads that value or a better one. What a core says it has
-/// (<c>advertised</c>) is only a hint: a core that reads it late takes later, and the one that has the chunks goes on with them itself. A core counts itself as idle by an
+/// (<c>Advertised</c>) is only a hint: a core that reads it late takes later, and the one that has the chunks goes on with them itself. A core counts itself as idle by an
 /// interlocked addition, which it takes back before it takes a chunk. So if as many are idle as have joined, no core has anything, and no chunk is on its way.
 /// </remarks>
 sealed class BestTogether
@@ -39,7 +39,15 @@ sealed class BestTogether
     readonly ulong[] beginning;
     readonly int share;
     readonly Core?[] cores;
-    int given, joined, idle;
+    int given, joined;
+
+    // The best key that each core has chunks of for others, and before them how many cores are idle. Others look at these whenever they need a chunk. So each has cache lines of
+    // its own: beside what a core writes for every row, such a look would take the line from that core each time.
+    readonly long[] advertised;
+    const int Apart = 128 / sizeof(long);
+
+    ref long Idle => ref advertised[Apart];
+
     volatile bool isOver;
 
     BestTogether(int[][] words, uint[] firsts, bool isLargest, ulong[] beginning, uint least, uint most, int count, int chunk)
@@ -48,6 +56,9 @@ sealed class BestTogether
         (this.words, this.firsts, this.beginning) = (words, firsts, beginning);
         flip = isLargest ? uint.MaxValue : 0;
         cores = new Core?[count];
+        advertised = new long[(count + 3) * Apart];
+        Array.Fill(advertised, long.MaxValue);
+        Idle = 0;
         this.least = least;
 
         // A few for each core, so that one which comes late leaves its own to the others.
@@ -141,7 +152,8 @@ sealed class BestTogether
         // Chunks of the level it is at that are full, for itself and for others.
         readonly Lock gate = new();
         List? shared;
-        long advertised = long.MaxValue;
+
+        ref long Advertised => ref all.advertised[(number + 2) * Apart];
 
         /// <summary>What to ask the cache for ahead of the rows that are taken.</summary>
         public NextRows Next { get; } = new();
@@ -276,7 +288,7 @@ sealed class BestTogether
             {
                 full.Next = shared;
                 shared = full;
-                Volatile.Write(ref advertised, KeyOf(first));
+                Volatile.Write(ref Advertised, KeyOf(first));
             }
         }
 
@@ -287,7 +299,7 @@ sealed class BestTogether
                 var list = shared;
                 if (list is null) return null;
                 shared = list.Next;
-                if (shared is null) Volatile.Write(ref advertised, long.MaxValue);
+                if (shared is null) Volatile.Write(ref Advertised, long.MaxValue);
                 return list;
             }
         }
@@ -298,7 +310,7 @@ sealed class BestTogether
             if (!isSampled && samples == Samples) Widen();
             while (true)
             {
-                if (lowest < first && (active.Count > 0 || coming.Count > 0 || Volatile.Read(ref advertised) != long.MaxValue)) Better();
+                if (lowest < first && (active.Count > 0 || coming.Count > 0 || Volatile.Read(ref Advertised) != long.MaxValue)) Better();
                 if (active.Count == 0 && !Refill())
                 {
                     (fact, row) = (0, 0);
@@ -343,7 +355,7 @@ sealed class BestTogether
             {
                 mine = shared;
                 shared = null;
-                Volatile.Write(ref advertised, long.MaxValue);
+                Volatile.Write(ref Advertised, long.MaxValue);
             }
 
             var worse = first;
@@ -397,7 +409,7 @@ sealed class BestTogether
                 return true;
             }
 
-            if (Volatile.Read(ref advertised) != long.MaxValue && Give() is { } own)
+            if (Volatile.Read(ref Advertised) != long.MaxValue && Give() is { } own)
             {
                 Use(own);
                 return true;
@@ -426,22 +438,22 @@ sealed class BestTogether
                     {
                         end!.Next = shared;
                         shared = rest;
-                        Volatile.Write(ref advertised, KeyOf(first));
+                        Volatile.Write(ref Advertised, KeyOf(first));
                     }
 
                 Use(list);
                 return true;
             }
 
-            Interlocked.Increment(ref all.idle);
+            Interlocked.Increment(ref all.Idle);
             for (var wait = new SpinWait(); ; wait.SpinOnce(-1))
             {
                 // Whoever is idle has nothing left. So if all are, nothing is left anywhere.
-                if (Volatile.Read(ref all.idle) >= Volatile.Read(ref all.joined) || all.isOver) return false;
+                if (Volatile.Read(ref all.Idle) >= Volatile.Read(ref all.joined) || all.isOver) return false;
                 if (Best() is null) continue;
-                Interlocked.Decrement(ref all.idle);
+                Interlocked.Decrement(ref all.Idle);
                 if (Steal(long.MaxValue)) return true;
-                Interlocked.Increment(ref all.idle);
+                Interlocked.Increment(ref all.Idle);
             }
         }
 
@@ -460,7 +472,7 @@ sealed class BestTogether
             var key = long.MaxValue;
             var start = number + 1;
             for (var i = 0; i < all.cores.Length; i++)
-                if (Volatile.Read(ref all.cores[(start + i) % all.cores.Length]) is { } other && other != this && Volatile.Read(ref other.advertised) is var its && its < key)
+                if (Volatile.Read(ref all.cores[(start + i) % all.cores.Length]) is { } other && other != this && Volatile.Read(ref other.Advertised) is var its && its < key)
                     (best, key) = (other, its);
             return best;
         }
@@ -468,7 +480,7 @@ sealed class BestTogether
         /// <summary>Takes a chunk of better keys than the given one from whoever has it.</summary>
         bool Steal(long than)
         {
-            if (Best() is not { } other || Volatile.Read(ref other.advertised) is var key && key >= than || other.Give() is not { } list) return false;
+            if (Best() is not { } other || Volatile.Read(ref other.Advertised) is var key && key >= than || other.Give() is not { } list) return false;
             var level = (key - all.least) >> shift;
             while (level >= MostLevels)
             {

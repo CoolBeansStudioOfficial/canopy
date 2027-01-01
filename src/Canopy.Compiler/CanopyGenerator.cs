@@ -38,11 +38,11 @@ public sealed class CanopyGenerator : IIncrementalGenerator
     {
         var measured = Measured;
         var settings = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-            (IsMerged: Is(options.GlobalOptions, "CanopyMerging"), HasCards: Is(options.GlobalOptions, "CanopyCards"), Budget: BudgetOf(options.GlobalOptions)));
+            (IsMerged: Is(options.GlobalOptions, "CanopyMerging"), HasCards: Is(options.GlobalOptions, "CanopyCards"), IsUnsolved: Is(options.GlobalOptions, "CanopyUnsolved"), Budget: BudgetOf(options.GlobalOptions)));
 
         // Reading is done again after every change. What it comes to decides what is written again.
         var read = context.CompilationProvider.Combine(settings)
-            .Select(static (source, cancel) => RoomForDepth.Run(() => Read(source.Left, source.Right.IsMerged, source.Right.HasCards, source.Right.Budget, cancel)))
+            .Select(static (source, cancel) => RoomForDepth.Run(() => Read(source.Left, source.Right.IsMerged, source.Right.HasCards, source.Right.IsUnsolved, source.Right.Budget, cancel)))
             .WithTrackingName(ReadingStep);
         var written = read.Select(static (read, _) => read.Declared).Select((declared, _) => RoomForDepth.Run(() => Written.Of(declared, measured))).WithTrackingName(WritingStep);
 
@@ -93,7 +93,7 @@ public sealed class CanopyGenerator : IIncrementalGenerator
         }
     }
 
-    static ProjectReading Read(Compilation compilation, bool isMerged, bool hasCards, Budget budget, CancellationToken cancel)
+    static ProjectReading Read(Compilation compilation, bool isMerged, bool hasCards, bool isUnsolved, Budget budget, CancellationToken cancel)
     {
         var tables = ProgramReader.ReadTables(compilation, cancel);
         var trees = new List<SyntaxTree>();
@@ -114,7 +114,7 @@ public sealed class CanopyGenerator : IIncrementalGenerator
         var (exact, rules) = ExactRules.Write(whole, program.Problems.Any(p => p.Severity == DiagnosticSeverity.Error) ? [] : [.. program.Rules.Select(r => r.Symbol)], cancel);
         files.AddRange(exact.Select(f => (f.Name, SourceText.From(f.Code, Encoding.UTF8))));
         return new(
-            files, Declared.Of(program, isMerged, hasCards, budget, rules), program.Missing,
+            files, Declared.Of(program, isMerged, hasCards, isUnsolved, budget, rules), program.Missing,
             new([.. program.Pipelines.Select(p => p.Symbol.Locations.FirstOrDefault())]));
     }
 

@@ -38,4 +38,13 @@ public class BudgetTests
         Assert.NotEmpty(warnings);
         Assert.All(warnings, d => Assert.Equal((DiagnosticSeverity.Warning, 3), (d.Severity, d.Location.GetLineSpan().StartLinePosition.Line)));
     }
+
+    [Fact]
+    public void Leaving_out_the_unsolved_form_keeps_only_the_solution()
+    {
+        var both = Assert.Single(Build.Reported(Source), d => d.Id == "CANOPY012").GetMessage();
+        var solvedOnly = Assert.Single(Build.Reported(Source, ("CanopyUnsolved", "false")), d => d.Id == "CANOPY012").GetMessage();
+        Assert.NotEqual(both, solvedOnly);
+        Assert.DoesNotContain(Build.Reported(Source, ("CanopyUnsolved", "false")), d => d.Severity >= DiagnosticSeverity.Warning);
+    }
 }

@@ -3,29 +3,91 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
-# Makes the package and a draft. Someone looks at the draft and publishes it, and puts the package on NuGet.
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  DOTNET_gcServer: 0
+  DOTNET_GCConserveMemory: 9
+
+# Builds the NuGet package and precompiled ReadyToRun bundles for Windows, Linux, and macOS, and attaches all of them to a draft release.
 jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # Building Canopy's own rules takes up to 21 GB for a while, which GitHub's machines do not have.
       - run: |
-          sudo fallocate -l 20G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=20480
+          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
           sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
-          free -g
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - run: ./tools/check-package.ps1
         shell: pwsh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: package
+          path: artifacts/*.nupkg
+
+  prebuilt:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            ext: zip
+          - os: ubuntu-latest
+            rid: linux-x64
+            ext: tar.gz
+          - os: macos-latest
+            rid: osx-arm64
+            ext: tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 10G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=10240
+          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build ReadyToRun bundle
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $out = "release/canopy-$version-${{ matrix.rid }}"
+          ./tools/give-out.ps1 -To $out -Runtime "${{ matrix.rid }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          if ("${{ matrix.ext }}" -eq 'zip') {
+              Compress-Archive -Path "$out/*" -DestinationPath "dist/canopy-$version-${{ matrix.rid }}.zip"
+          } else {
+              tar -czf "dist/canopy-$version-${{ matrix.rid }}.tar.gz" -C $out .
+          }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: prebuilt-${{ matrix.rid }}
+          path: dist/*
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package, prebuilt]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: release-assets
+          merge-multiple: true
       - run: |
-          test -f "artifacts/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" || { echo 'The tag is not the version in Directory.Build.props.'; exit 1; }
-          gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --draft --title "Canopy ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
+          test -f "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" || { echo 'The tag is not the version in Directory.Build.props.'; exit 1; }
+          gh release create "$GITHUB_REF_NAME" release-assets/* --draft --title "Canopy ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}

@@ -36,7 +36,7 @@ static class Reaching
 |---|---|
 | **To build** | The .NET 10 SDK or newer, with `dotnet build`. Canopy runs inside the C# compiler and needs that to run on .NET 10, so building with the MSBuild of Visual Studio is not tested |
 | **Processors** | Nothing more. One core or all of them, with SIMD |
-| **WebGPU** | A graphics card and the Dawn library, which `tools/dawn` makes from Dawn's release. In a browser, only the browser |
+| **WebGPU** | A WebGPU-capable browser (`WebGpuBrowser`), with nothing extra to install. On desktop, `tools/dawn` builds Dawn for local WebGPU testing |
 | **CUDA** | An NVIDIA card (Volta or newer) and its normal driver |
 
 Canopy is tested on Windows with cards from NVIDIA, AMD and Intel.
@@ -50,10 +50,24 @@ and a folder is a package source like any other:
 dotnet add package Canopy.Rules --source path/to/canopy/artifacts
 ```
 
+For zero-cold-start builds, GitHub Releases ship precompiled ReadyToRun bundles (`canopy-<version>-<rid>.zip` / `.tar.gz`), or you can build
+one locally with `tools/give-out.ps1` and import its `Use.props`:
+
+```xml
+<Import Project="path/to/canopy-bundle/Use.props" />
+```
+
 A project can also use the source, for instance as a git submodule, and import one file:
 
 ```xml
 <Import Project="path/to/canopy/src/Canopy.Compiler/Use.props" />
+```
+
+To set up a development checkout in one step (SDK check, optional Dawn for desktop WebGPU tests, full build, and sample run):
+
+```powershell
+./tools/setup.ps1        # Windows (pass -NoDawn to skip desktop WebGPU tests, -Prebuild for ReadyToRun)
+./tools/setup.sh         # Linux / macOS (pass --no-dawn or --prebuild)
 ```
 
 A pipeline names its inputs, stages and outputs, and gets a `Run`:
@@ -69,8 +83,8 @@ translates them again.
 
 A run keeps nothing for the next one. What it says in `Next` is passed to the next by whoever calls it, and makes that one faster.
 
-A project may set `CanopyCards` to `false` to have no kernels for cards made, and `CanopyReport` to `true` to have the build print what each
-pipeline came to.
+A project may set `CanopyCards` to `false` to have no kernels for cards made, `CanopyUnsolved` to `false` to emit only the solved form,
+and `CanopyReport` to `true` to have the build print what each pipeline came to.
 
 ## How fast it is
 

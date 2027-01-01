@@ -31,16 +31,16 @@ sealed class Declared : IEquatable<Declared>
     /// <summary>A hash of the text of all of it. The text is not kept, because it is as large as all the plans together.</summary>
     readonly string hash;
 
-    Declared(Library parts, Library? library, IReadOnlyList<DeclaredClass> classes, IReadOnlyList<DeclaredPipeline> pipelines, bool isMerged, bool hasCards, Budget budget)
+    Declared(Library parts, Library? library, IReadOnlyList<DeclaredClass> classes, IReadOnlyList<DeclaredPipeline> pipelines, bool isMerged, bool hasCards, bool isUnsolved, Budget budget)
     {
-        (Classes, Pipelines, IsMerged, HasCards, Budget, Library) = (classes, pipelines, isMerged, hasCards, budget, library);
+        (Classes, Pipelines, IsMerged, HasCards, IsUnsolved, Budget, Library) = (classes, pipelines, isMerged, hasCards, isUnsolved, budget, library);
         tables = parts.Tables.ToDictionary(t => t.Name);
         types = parts.Types.ToDictionary(t => t.Name);
         foreach (var description in parts.Descriptions) functions.Add(description.Name, description);
         foreach (var function in parts.Functions) functions[function.Name] = function;
         using var sum = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         void Take(params object?[] part) => sum.AppendData(Encoding.UTF8.GetBytes(PlanText.Write(part)));
-        Take(isMerged, hasCards, budget.Kernels, budget.Size, budget.IsShown);
+        Take(isMerged, hasCards, isUnsolved, budget.Kernels, budget.Size, budget.IsShown);
         Take(parts);
         Take(library);
         foreach (var c in classes) Take(c.Name, c.Metadata, c.Exact.Select(e => new object?[] { e.Rule, e.Call }).ToList(), c.Rules.Select(r => new object?[] { r.Name, r.Returns, r.Rows, r.Plan }).ToList());
@@ -56,6 +56,8 @@ sealed class Declared : IEquatable<Declared>
 
     public bool HasCards { get; }
 
+    public bool IsUnsolved { get; }
+
     public Budget Budget { get; }
 
     /// <summary>The plan the project's assembly carries, or null if it declares no stages.</summary>
@@ -67,7 +69,7 @@ sealed class Declared : IEquatable<Declared>
 
     public RowFunction RowFunction(string name) => functions[name];
 
-    public static Declared Of(ProgramReader program, bool isMerged, bool hasCards, Budget budget, IReadOnlyList<IMethodSymbol> exact)
+    public static Declared Of(ProgramReader program, bool isMerged, bool hasCards, bool isUnsolved, Budget budget, IReadOnlyList<IMethodSymbol> exact)
     {
         var classes = program.Rules.GroupBy(r => r.Symbol.ContainingType, (type, rules) => (Type: type, Rules: rules.ToList()), SymbolEqualityComparer.Default)
             .Select(c => new DeclaredClass(
@@ -79,7 +81,7 @@ sealed class Declared : IEquatable<Declared>
             .ToList();
         var pipelines = program.Pipelines.Select(p => new DeclaredPipeline(
             p.Symbol.ContainingNamespace.IsGlobalNamespace ? "" : p.Symbol.ContainingNamespace.ToDisplayString(), p.Symbol.Name, p.Plan)).ToList();
-        return new(program.Model.Everything(), program.Library, classes, pipelines, isMerged, hasCards, budget);
+        return new(program.Model.Everything(), program.Library, classes, pipelines, isMerged, hasCards, isUnsolved, budget);
     }
 
     static string MetadataName(INamedTypeSymbol type) =>

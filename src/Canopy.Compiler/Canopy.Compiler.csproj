@@ -6,18 +6,16 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <!-- The rules are documented in CANOPY.md, not in a release-tracking file. -->
     <NoWarn>$(NoWarn);RS1041;RS2008</NoWarn>
-    <!-- Its own rules run inside the C# compiler, on one core. -->
+    <!-- Its own rules run inside the C# compiler, on one core, solved only. -->
     <CanopyCards>false</CanopyCards>
-    <!-- Dividing rules has more to write than a pipeline is given unless a project says more. -->
-    <CanopyMostKernels>5400</CanopyMostKernels>
-    <CanopyMostKernelSize>26000000</CanopyMostKernelSize>
+    <CanopyUnsolved>false</CanopyUnsolved>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Canopy/Canopy.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" PrivateAssets="all" />
     <InternalsVisibleTo Include="Canopy.Tests" />
     <InternalsVisibleTo Include="Canopy.Timing" />
-    <CompilerVisibleProperty Include="CanopyCards;CanopyMostKernels;CanopyMostKernelSize" />
+    <CompilerVisibleProperty Include="CanopyCards;CanopyUnsolved" />
   </ItemGroup>
 
   <!-- What its rules read of its frames, so that no compiler has to read them again. -->
