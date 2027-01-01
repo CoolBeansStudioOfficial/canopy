@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -16,7 +17,7 @@ env:
   DOTNET_GCConserveMemory: 9
 
 # Builds the NuGet package and precompiled ReadyToRun bundles for Windows, Linux, and macOS, publishes the package to
-# GitHub Packages (and NuGet.org when NUGET_API_KEY is configured), and creates a draft GitHub Release with all assets.
+# GitHub Packages (and NuGet.org via Trusted Publishing OIDC when NUGET_USER variable is set), and creates a draft GitHub Release.
 jobs:
   package:
     runs-on: ubuntu-latest
@@ -93,18 +94,22 @@ jobs:
             --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
             --api-key "${{ github.token }}" \
             --skip-duplicate
+      - name: NuGet Trusted Publishing login
+        if: vars.NUGET_USER != ''
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ vars.NUGET_USER }}
       - name: Publish package to NuGet.org
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        if: vars.NUGET_USER != ''
         run: |
-          if [ -n "$NUGET_API_KEY" ]; then
-            dotnet nuget push "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" \
-              --source "https://api.nuget.org/v3/index.json" \
-              --api-key "$NUGET_API_KEY" \
-              --skip-duplicate
-          else
-            echo "::notice::NUGET_API_KEY secret is not set; skipped NuGet.org push (published to GitHub Packages)."
-          fi
+          dotnet nuget push "release-assets/Canopy.Rules.${GITHUB_REF_NAME#v}.nupkg" \
+            --source "https://api.nuget.org/v3/index.json" \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
+            --skip-duplicate
+      - name: Note if NuGet.org Trusted Publishing is not configured yet
+        if: vars.NUGET_USER == ''
+        run: echo "::notice::Repository variable NUGET_USER is not set; skipped NuGet.org Trusted Publishing push (published to GitHub Packages)."
       - name: Create draft GitHub Release
         run: |
           gh release create "$GITHUB_REF_NAME" release-assets/* --draft --title "Canopy ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md
