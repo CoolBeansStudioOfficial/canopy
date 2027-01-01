@@ -9,6 +9,9 @@ for anything that it does not have.
 dotnet build Canopy.slnx
 ```
 
+This takes 2 to 4 minutes and, while the compiler's own rules are built, up to 21 GB of memory (measured with .NET 10.0.400 on Windows;
+12 GB were too few). A project that uses the package does not build them.
+
 Canopy's own rules are written in Canopy, so an older one in `seed` builds it. `tools/build-itself.ps1` has the result build itself again and
 compares the bytes. With `-Keep` it puts the result into `seed`, which is only needed when the old one can no longer build the source. What the
 seed writes runs on the library in `src/Canopy`, so a method that written code calls keeps its meaning, and a new meaning gets a new name.

@@ -11,10 +11,15 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      # Building Canopy's own rules takes up to 21 GB for a while, which GitHub's machines do not have.
+      - run: |
+          sudo fallocate -l 20G /mnt/canopy.swap || sudo dd if=/dev/zero of=/mnt/canopy.swap bs=1M count=20480
+          sudo chmod 600 /mnt/canopy.swap && sudo mkswap /mnt/canopy.swap && sudo swapon /mnt/canopy.swap
+          free -g
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - run: ./tools/check-package.ps1
