@@ -134,8 +134,8 @@ public static class Fusing
 {
     /// <summary>
     /// A search of every order goes through states that say how many steps over each kind of rows are done, so at most as many as the sizes of
-    /// the kinds, each one more, multiplied. It is made where these are at most 2 to this power, which is some hundred thousand. IL2Native's
-    /// front end has some thousand.
+    /// the kinds, each one more, multiplied. It is made where these are at most 2 to this power, which is some hundred thousand. A
+    /// compiler's front end has some thousand.
     /// </summary>
     internal const long MostBits = 17;
 

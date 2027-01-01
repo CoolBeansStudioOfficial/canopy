@@ -103,7 +103,7 @@ static class Choosing
         {
             "# How steps are put into kernels where that cannot be proven best: one line for each kind of device and number, \"kind name value\".",
             "# Written by \"dotnet run -c Release --project tests/Canopy.Timing choose\", never by a build. Only the CPU's loops read columns-per-loop.",
-            $"# Chosen on {Environment.MachineName} at commit {Commit()}, {DateTime.UtcNow:u}, from {string.Join(", ", before.Select((v, i) => $"{Kinds[i]} {v[0]} and {v[1]}"))}.",
+            $"# Chosen at commit {Commit()}, {DateTime.UtcNow:u}, from {string.Join(", ", before.Select((v, i) => $"{Kinds[i]} {v[0]} and {v[1]}"))}.",
         };
         lines.AddRange(said);
         foreach (var (number, (name, _)) in Numbers.Index()) lines.AddRange(Kinds.Select((k, i) => $"{k.ToString().ToLowerInvariant()} {name} {present[i][number]}"));
@@ -197,26 +197,16 @@ static class Choosing
     /// <summary>The sources of the programs and of what fills their inputs, as one project.</summary>
     static CSharpCompilation Programs(string root)
     {
-#if FRONT
-        var repository = Path.GetFullPath(Path.Combine(root, ".."));
-#endif
         string[] files =
         [
             Path.Combine(root, "tests", "Canopy.Examples", "Calls.cs"),
             Path.Combine(root, "tests", "Canopy.Examples", "Specification.cs"),
-#if FRONT
-            .. Directory.GetFiles(Path.Combine(repository, "src", "IL2Native.Front"), "*.cs"),
-            Path.Combine(repository, "tests", "IL2Native.Front.Tests", "Assemblies.cs"),
-#endif
             Path.Combine(root, "tests", "Canopy.Tests", "CallGraph.cs"),
             Path.Combine(root, "tests", "Canopy.Tests", "CallGraphRuns.cs"),
             Path.Combine(root, "tests", "Canopy.Timing", "Timed.cs"),
             Path.Combine(root, "tests", "Canopy.Timing", "Once.cs"),
         ];
         var parsing = new CSharpParseOptions(LanguageVersion.CSharp14);
-#if FRONT
-        parsing = parsing.WithPreprocessorSymbols("FRONT");
-#endif
         return Project(files.Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), parsing, f)));
     }
 
@@ -228,7 +218,7 @@ static class Choosing
             + "global using System.Numerics; global using System.Threading; global using System.Threading.Tasks; global using Canopy;";
 
         // What this tool was built with, but for the programs themselves, which are here as sources.
-        string[] own = ["Canopy.Examples", "IL2Native.Front", "Canopy.Timing", "Canopy.Compiler"];
+        string[] own = ["Canopy.Examples", "Canopy.Timing", "Canopy.Compiler"];
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Where(path => !own.Contains(Path.GetFileNameWithoutExtension(path)))
             .Select(path => MetadataReference.CreateFromFile(path));

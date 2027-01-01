@@ -11,9 +11,9 @@ using CanopyTests;
 // Section 9 of CANOPY.md: limits and gains, recorded. Times reachability and ownership over Roslyn's call graph, from giving the inputs
 // to having the outputs, solved and unsolved, and every answer is compared with the one found one step at a time. Cards run everything
 // twice: with an empty folder of translated kernels, and with the folder the first pass filled. On CUDA the warm runs are also paired
-// with and without the report. Everything that is printed goes into results/<machine>.txt beside this file.
+// with and without the report. Everything that is printed goes into results/<name>.txt beside this file.
 // The first runs of a pipeline in a process are mostly the JIT's, so the first is reported by itself and not with those after it.
-//   dotnet run -c Release --project tests/Canopy.Timing [the number of warm runs] [cpu, cards, cuda or parallel] [the number of copies of the graph] [commit=what is measured]
+//   dotnet run -c Release --project tests/Canopy.Timing [the number of warm runs] [cpu, cards, cuda or parallel] [the number of copies of the graph] [commit=what is measured] [name=the hardware it runs on]
 // "choose" measures the numbers that decide how steps are put into kernels and records them, see Choosing.cs.
 if (args is ["choose", ..])
 {
@@ -26,11 +26,12 @@ var copies = args.Length > 2 && int.TryParse(args[2], out var times_) ? times_ :
 
 // Otherwise the driver keeps kernels too, and a first run is not what it says.
 Environment.SetEnvironmentVariable("CUDA_CACHE_DISABLE", "1");
+var hardware = args.FirstOrDefault(a => a.StartsWith("name="))?[5..] ?? "unnamed";
 var results = Directory.CreateDirectory(Path.Combine(Folder(), "results")).FullName;
-using var file = new StreamWriter(Path.Combine(results, $"{Environment.MachineName}.txt")) { AutoFlush = true };
+using var file = new StreamWriter(Path.Combine(results, $"{hardware}.txt")) { AutoFlush = true };
 Console.SetOut(new Both(Console.Out, file));
 var commit = args.FirstOrDefault(a => a.StartsWith("commit="))?[7..] ?? Commit();
-Console.WriteLine($"{DateTime.UtcNow:u}  {Environment.MachineName}, {Environment.ProcessorCount} threads, commit {commit}, {warm} warm runs, {copies} copies of the graph");
+Console.WriteLine($"{DateTime.UtcNow:u}  {hardware}, {Environment.ProcessorCount} threads, commit {commit}, {warm} warm runs, {copies} copies of the graph");
 var graph = new CallGraphRuns();
 Console.WriteLine(graph.Size);
 var (reachable, inRounds, byTree, byGroup) = (graph.Reachable(copies), graph.InRounds(copies), graph.ByTree(copies), graph.ByGroup(copies));

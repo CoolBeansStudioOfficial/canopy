@@ -1,5 +1,6 @@
 # Checks a change in minutes: every test that is not long, on WebGPU cards of more than one vendor, on an NVIDIA card through CUDA and on the
-# CPU. With -Release it is what a release needs, which takes more than an hour: every test, the random programs, and Canopy building itself.
+# CPU. With -Release it is what a release needs, which takes more than an hour: every test, the random programs, Canopy building itself,
+# and its package.
 # It fails if anything fails, and if one of these devices is not there.
 param(
     [switch]$Release,
@@ -9,8 +10,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$canopy = [IO.Path]::GetFullPath("$PSScriptRoot\..")
-$tests = "$canopy\tests\Canopy.Tests"
+$canopy = [IO.Path]::GetFullPath("$PSScriptRoot/..")
+$tests = "$canopy/tests/Canopy.Tests"
 
 # Leaving cards out is for work on the language alone, and no check of a change.
 if ($env:CANOPY_CARDS) { throw "CANOPY_CARDS is set, which leaves cards out. Remove it." }
@@ -21,7 +22,7 @@ function Invoke-Dotnet {
     if ($LASTEXITCODE -ne 0) { throw "dotnet $args failed." }
 }
 
-Invoke-Dotnet build "$canopy\Canopy.slnx" -v q --nologo
+Invoke-Dotnet build "$canopy/Canopy.slnx" -v q --nologo
 
 # The devices first, so that one that is missing is said at once and not after all other tests. A filter that matches no test
 # would pass, so the number of tests that ran is looked at too.
@@ -39,5 +40,6 @@ if (-not $Release) {
 
 Invoke-Dotnet test $tests --no-build --nologo '--' "xUnit.MaxParallelThreads=$At"
 
-& "$PSScriptRoot\build-itself.ps1"
-Write-Output 'Checked: every test on every device, and Canopy built itself.'
+& "$PSScriptRoot/build-itself.ps1"
+& "$PSScriptRoot/check-package.ps1"
+Write-Output 'Checked: every test on every device, Canopy built itself, and a project builds with its package.'

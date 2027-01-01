@@ -682,13 +682,13 @@ public class ProgramTests
         Assert.Contains("What the pipeline found of this fact. <inheritdoc cref=\"global::Live\"", all);
     }
 
-    /// <summary>The laws of IL2Native's specification, section 17.1, that apply to Canopy.</summary>
+    /// <summary>Section 1: Canopy needs nothing but .NET and the C# compiler, keeps nothing between runs, and is told everything by its caller.</summary>
     [Fact]
     public void Canopy_depends_on_nothing_and_keeps_no_state()
     {
         foreach (var assembly in (Assembly[])[typeof(Table<>).Assembly, typeof(CanopyGenerator).Assembly])
         {
-            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name!.Contains("IL2Native", StringComparison.OrdinalIgnoreCase));
+            Assert.All(assembly.GetReferencedAssemblies(), a => Assert.Matches(@"^(System|Microsoft\.CodeAnalysis|Microsoft\.Win32|Canopy)(\.|$)", a.Name));
             var mutable = assembly.GetTypes().Where(t => !t.Name.Contains('<'))
                 .SelectMany(t => t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                 .Where(f => !f.IsInitOnly && !f.IsLiteral)

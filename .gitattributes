@@ -1,0 +1,4 @@
+# Kernels and rules are text in the sources, so line ends are part of what is built.
+* text=auto eol=lf
+*.dll binary
+*.bin binary

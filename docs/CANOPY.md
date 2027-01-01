@@ -4,16 +4,19 @@ Canopy is a rule language in C# and the solver for it. A program written in Cano
 rules are equations and the facts are their unknowns. Canopy solves the whole set when it is built, into one **general
 form** that a GPU or a CPU runs as one operation.
 
-IL2Native is written in Canopy. Sections 0 (how to read), 16 (testing) and 17 (development) of IL2Native's
-specification apply here too. If the two documents conflict, IL2Native's wins and the conflict is reported.
+**How to read this document.** Unmarked statements are laws: they hold in every commit. A **target** is a measured
+result. What is believed but unproven is in section 10. Only the owner changes this document. A ruling takes effect
+when it is written here. If this document does not settle something that would be costly to reverse, stop and ask.
 
 ---
 
 ## 1. Scope
 
-- **Canopy exists for IL2Native.** A feature is added when a rule needs it, and not before.
-- **Canopy knows nothing about compilers, IL or IL2Native.** It has its own project and tests, and references
-  nothing in IL2Native.
+- **Canopy exists to be used.** Its first user is IL2Native, a compiler written in it. A feature is added when a rule
+  needs it, and not before.
+- **Canopy knows nothing about compilers, IL or IL2Native.** It has its own repository and tests, and references
+  nothing of those who use it.
+- **It is told everything by its caller.** It reads no environment variable and has no mutable static state.
 - **A Canopy program is a pure function.** Bytes and tables go in, bytes and tables come out. The same input gives
   the same output on every device, in every run, however the work was divided.
 
@@ -437,6 +440,9 @@ operations that devices round differently are not available to rules.
 - **Repeats and trees** are compared with simple sequential versions kept only in the tests.
 - **Every change** is tested on WebGPU hardware from more than one vendor, on an NVIDIA GPU through CUDA, and on the
   CPU.
+- **A test is never weakened, skipped or deleted to make a change pass.** One that asserts something wrong may be
+  corrected, with the reason recorded.
+- **Claims need evidence.** Failures and losses are reported as they came out. What is not measured is said to be so.
 
 ---
 
@@ -455,7 +461,7 @@ operations that devices round differently are not available to rules.
 
 ## 9. Order of work
 
-All of it falls within IL2Native's gate 0. In every step the language and the CPU come before the GPU, because they are
+In every step the language and the CPU come before the GPU, because they are
 quicker to get right.
 
 | Step | Delivers | Done when |

@@ -1,0 +1,8 @@
+bin/
+obj/
+.local/
+artifacts/
+TestResults/
+.vs/
+*.user
+tests/Canopy.Timing/results/unnamed.txt

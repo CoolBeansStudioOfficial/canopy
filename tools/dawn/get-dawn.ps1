@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $release = 'v20261218.113410'
 $name = 'Dawn-3ccc7b5f'
 $hash = '9207c1c0796154f4167b458e0a94b90b68648f9e2cac5f2845f0098335e656ab'
-$target = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\..\.local\dawn")
+$target = [IO.Path]::GetFullPath("$PSScriptRoot\..\..\.local\dawn")
 $work = Join-Path $target 'work'
 New-Item -ItemType Directory -Force $work | Out-Null
 

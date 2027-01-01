@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The NuGet package: the library that a project refers to, and the compiler that runs inside the C# compiler, with the library that it
+    runs on. The id is not Canopy because that is another project's.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Canopy.Rules</PackageId>
+    <Description>A rule language in C# and the solver for it. A set of rules over tables is solved when it is built, and runs on graphics cards through WebGPU or CUDA and on processors, with the same bytes on every device.</Description>
+    <PackageTags>rules;datalog;solver;gpu;webgpu;cuda;simd;source-generator</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- The library is put in below, so NuGet does not see that lib has a build of its own. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Canopy/Canopy.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Canopy.Compiler/Canopy.Compiler.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="build/Canopy.Rules.props" Pack="true" PackagePath="build/" />
+    <None Include="../Canopy/bin/$(Configuration)/net10.0/Canopy.dll;../Canopy/bin/$(Configuration)/net10.0/Canopy.xml;../Canopy/bin/$(Configuration)/net10.0/Canopy.pdb"
+          Pack="true" PackagePath="lib/net10.0/" Visible="false" />
+    <None Include="../Canopy.Compiler/bin/$(Configuration)/net10.0/Canopy.Compiler.dll;../Canopy.Compiler/bin/$(Configuration)/net10.0/Canopy.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+  </ItemGroup>
+</Project>

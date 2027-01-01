@@ -7,7 +7,7 @@ release=v20261218.113410
 asset=Dawn-3ccc7b5f11c6c27abf73da9740ee0e2210f41c84-ubuntu-latest-Release.tar.gz
 hash=977e51bfdd7f49a0cf79c942ea475f4a756084b87584571c0edb7cf86b2cf9fd
 here=$(cd "$(dirname "$0")" && pwd)
-target=$here/../../../.local/dawn
+target=$here/../../.local/dawn
 work=$target/work
 mkdir -p "$work"
 

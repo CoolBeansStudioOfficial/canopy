@@ -2,6 +2,7 @@
   <Project Path="src/Canopy/Canopy.csproj" />
   <Project Path="src/Canopy.Kernels/Canopy.Kernels.csproj" />
   <Project Path="src/Canopy.Compiler/Canopy.Compiler.csproj" />
+  <Project Path="src/Canopy.Package/Canopy.Package.csproj" />
   <Project Path="tests/Canopy.Examples/Canopy.Examples.csproj" />
   <Project Path="tests/Canopy.Tests/Canopy.Tests.csproj" />
   <Project Path="tests/Canopy.Timing/Canopy.Timing.csproj" />

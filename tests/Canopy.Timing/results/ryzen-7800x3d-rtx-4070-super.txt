@@ -1,4 +1,4 @@
-2026-12-30 19:23:33Z  HOMELAB, 16 threads, commit b7142589e, 9 warm runs, 1 copies of the graph
+2026-12-30 19:23:33Z  ryzen-7800x3d-rtx-4070-super, 16 threads, commit daad3c5f7, 9 warm runs, 1 copies of the graph
 161,344 methods, 14,890 types, 558,055 calls, 94,831 calls of slots, 68,531 overrides, 323,037 parameters, 481,970 arguments
   reachability         one step at a time    215.5 ms
   ownership            one step at a time    164.2 ms
